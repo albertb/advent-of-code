@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# Download Advent of Code puzzle input into YEAR/DD/puzzle.txt.
+#
+# Usage: ./fetch [YEAR] [DAY]   (defaults to today, US Eastern time)
+#
+# Needs your adventofcode.com session cookie, either in $AOC_SESSION or in
+# ~/.config/aoc/session.
+set -euo pipefail
+
+year=${1:-$(TZ=America/New_York date +%Y)}
+day=${2:-$(TZ=America/New_York date +%-d)}
+day=$((10#$day))
+dir=$(dirname "$0")/$year/$(printf %02d "$day")
+out=$dir/puzzle.txt
+
+if [[ -s $out ]]; then
+  echo "$out already exists" >&2
+  exit 0
+fi
+
+session=${AOC_SESSION:-}
+if [[ -z $session && -r ~/.config/aoc/session ]]; then
+  session=$(<~/.config/aoc/session)
+fi
+if [[ -z $session ]]; then
+  echo "No session: set AOC_SESSION or write it to ~/.config/aoc/session" >&2
+  exit 1
+fi
+
+mkdir -p "$dir"
+tmp=$(mktemp)
+trap 'rm -f "$tmp"' EXIT
+
+status=$(curl -sS -o "$tmp" -w '%{http_code}' \
+  -A 'github.com/albertb advent-of-code input fetcher (curl)' \
+  -b "session=$session" \
+  "https://adventofcode.com/$year/day/$day/input")
+
+if [[ $status != 200 ]]; then
+  echo "HTTP $status: $(head -c 200 "$tmp")" >&2
+  exit 1
+fi
+
+mv "$tmp" "$out"
+echo "Wrote $out ($(wc -l <"$out") lines)"
