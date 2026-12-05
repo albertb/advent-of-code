@@ -1,5 +1,6 @@
 .vscode
 target
+__pycache__
 
 one.txt
 two.txt
