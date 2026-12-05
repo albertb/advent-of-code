@@ -1,4 +1,5 @@
 import re
+from collections import deque
 from collections.abc import Callable
 from pathlib import Path
 
@@ -63,6 +64,32 @@ def visit(buttons: list[Callable[[int], int]], display: int, level: int) -> set[
     return results
 
 
+def part1(text: str) -> int:
+    return sum(visit(parse(text), 0, 3))
+
+
+def visit2(buttons: list[Callable[[int], int]], display: int) -> set[int]:
+    visited = {display}
+    queue = deque([display])
+
+    while queue:
+        curr = queue.popleft()
+        for button in buttons:
+            next = button(curr)
+            if next > 9999:
+                # The screen can display at most four digits.
+                continue
+            if next not in visited:
+                visited.add(next)
+                queue.append(next)
+
+    return visited
+
+
+def part2(text: str) -> int:
+    return sum(visit2(parse(text), 0))
+
+
 @pytest.mark.parametrize(
     "text, expected",
     [("[1]", 123), ("[9] [*9] [/2] [1->9] [oct] [bksp]", 4268)],
@@ -71,10 +98,18 @@ def test_part1(text, expected):
     assert part1(text) == expected
 
 
-def part1(text: str) -> int:
-    return sum(visit(parse(text), 0, 3))
+@pytest.mark.parametrize(
+    "text, expected",
+    [
+        ("[9]", 0 + 9 + 99 + 999 + 9999),
+        ("[9] [*9] [/2] [1->9] [oct] [bksp]", 35332647),
+    ],
+)
+def test_part2(text, expected):
+    assert part2(text) == expected
 
 
 if __name__ == "__main__":
     puzzle = (Path(__file__).parent / "puzzle.txt").read_text()
     print("Part 1:", part1(puzzle))
+    print("Part 2:", part2(puzzle))
