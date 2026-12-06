@@ -10,44 +10,20 @@ def parse_button(label: str) -> Callable[[int], int]:
     match label:
         case s if m := re.fullmatch(r"(\d)", s):
             op = int(m.group(1))
-
-            def append(value: int) -> int:
-                return (value * 10) + op
-
-            return append
+            return lambda v: (v * 10) + op
         case s if m := re.fullmatch(r"\*(\d)", s):
             op = int(m.group(1))
-
-            def multiply(value: int) -> int:
-                return value * op
-
-            return multiply
+            return lambda v: v * op
         case s if m := re.fullmatch(r"\/(\d)", s):
             op = int(m.group(1))
-
-            def divide(value: int) -> int:
-                return value // op
-
-            return divide
+            return lambda v: v // op
         case s if m := re.fullmatch(r"(\d)->(\d)", s):
             lhs, rhs = m.groups()
-
-            def replace(value: int) -> int:
-                return int(str(value).replace(lhs, rhs))
-
-            return replace
+            return lambda v: int(str(v).replace(lhs, rhs))
         case s if m := re.fullmatch(r"oct", s):
-
-            def to_oct(value: int) -> int:
-                return int(oct(value)[2:])
-
-            return to_oct
+            return lambda v: int(oct(v)[2:])
         case s if m := re.fullmatch(r"bksp", s):
-
-            def bksp(value: int) -> int:
-                return value // 10
-
-            return bksp
+            return lambda v: v // 10
 
 
 def parse(text: str) -> list[Callable[[int], int]]:
@@ -76,10 +52,7 @@ def visit2(buttons: list[Callable[[int], int]], display: int) -> set[int]:
         curr = queue.popleft()
         for button in buttons:
             next = button(curr)
-            if next > 9999:
-                # The screen can display at most four digits.
-                continue
-            if next not in visited:
+            if next <= 9999 and next not in visited:
                 visited.add(next)
                 queue.append(next)
 
@@ -101,7 +74,7 @@ def test_part1(text, expected):
 @pytest.mark.parametrize(
     "text, expected",
     [
-        ("[9]", 0 + 9 + 99 + 999 + 9999),
+        ("[9]", sum([0, 9, 99, 999, 9999])),
         ("[9] [*9] [/2] [1->9] [oct] [bksp]", 35332647),
     ],
 )
