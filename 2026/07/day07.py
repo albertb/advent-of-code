@@ -2,6 +2,7 @@ import re
 from pathlib import Path
 
 import pytest
+from z3 import Real, Solver, sat
 
 
 def part1(text: str) -> tuple[int, int]:
@@ -53,10 +54,6 @@ def part1(text: str) -> tuple[int, int]:
     return solved["SHOVEL"]
 
 
-def part2(text: str) -> tuple[int, int]:
-    return (-1, -1)
-
-
 @pytest.mark.parametrize(
     "text, expected",
     [
@@ -77,6 +74,65 @@ D is between E and B
 )
 def test_part1(text, expected):
     assert part1(text) == expected
+
+
+def part2(text: str) -> tuple[int, int]:
+    # TODO: Reimplement this by hand without using Z3.
+    s = Solver()
+    symbols = {}
+
+    def get_xy(name: str) -> tuple[Real, Real]:
+        if name not in symbols:
+            # Use Real instead of Int because some intermediate values can be non-integer.
+            symbols[name] = (Real(f"{name}_x"), Real(f"{name}_y"))
+        return symbols[name]
+
+    for line in text.splitlines():
+        # A is at 123,456
+        if m := re.fullmatch(r"([A-Z]+) is at (\d+),(\d+)$", line):
+            x, y = get_xy(m[1])
+            s.add(x == int(m[2]))
+            s.add(y == int(m[3]))
+
+        # A is +123,-456 from B
+        if m := re.fullmatch(
+            r"([A-Z]+) is \+?([0-9-]+),\+?([0-9-]+) from ([A-Z]+)", line
+        ):
+            (ax, ay), (bx, by) = get_xy(m[1]), get_xy(m[4])
+            s.add(ax == bx + int(m[2]))
+            s.add(ay == by + int(m[3]))
+
+        # A is between B and C
+        if m := re.fullmatch(r"([A-Z]+) is between ([A-Z]+) and ([A-Z]+)", line):
+            (ax, ay), (bx, by), (cx, cy) = get_xy(m[1]), get_xy(m[2]), get_xy(m[3])
+            s.add(ax * 2 == bx + cx)
+            s.add(ay * 2 == by + cy)
+
+    if s.check() != sat:
+        raise ValueError("No solution found.")
+
+    m = s.model()
+    x, y = get_xy("X")
+    return (m[x].as_long(), m[y].as_long())
+
+
+@pytest.mark.parametrize(
+    "text, expected",
+    [
+        (
+            """
+X is between A and B
+Y is between C and D
+A is +10,+10 from C
+B is -10,-10 from D
+Y is at 100,100
+""",
+            (100, 100),
+        )
+    ],
+)
+def test_part2(text, expected):
+    assert part2(text) == expected
 
 
 if __name__ == "__main__":
